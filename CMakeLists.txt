@@ -37,13 +37,17 @@ set(RELEASE_FLAGS -O3)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-
 add_compile_options(${WARNINGS})
 
 if (DEBUG)
     add_compile_options(${DEBUG_FLAGS})
     add_compile_options(${SANITIZERS})
     add_link_options(${SANITIZERS})
+    if (COVERAGE)
+        set(COVERAGE_FLAGS --coverage)
+        add_compile_options(${COVERAGE_FLAGS})
+        add_link_options(${COVERAGE_FLAGS})
+    endif()
 else()
     add_compile_options(${RELEASE_FLAGS})
 endif()
