@@ -17,6 +17,7 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+#include "message.h"
 #include <cfac/test_utils.h>
 
 #include <stdbool.h>
@@ -446,6 +447,45 @@ static Result tst_sysex_sequence_with_overflow(void * env) {
   return r;
 }
 
+static Result tst_sysex_sequence_with_unexpected_end(void * env) {
+  Result         r       = PASS;
+  MIDI_Encoder * encoder = (MIDI_Encoder *)env;
+
+  EXPECT_TRUE(&r, MIDI_encoder_is_ready_to_receive(encoder));
+
+  const MIDI_Message input[] = {
+      {.type = MIDI_MSG_TYPE_SYSEX_START},
+      {.type = MIDI_MSG_TYPE_NON_STD_SYSEX_BYTE, .data.sysex_byte = {.sequence_number = 0, .byte = 0x0a}},
+      {.type = MIDI_MSG_TYPE_NON_STD_SYSEX_BYTE, .data.sysex_byte = {.sequence_number = 1, .byte = 0x1b}},
+      {.type = MIDI_MSG_TYPE_NON_STD_SYSEX_BYTE, .data.sysex_byte = {.sequence_number = 2, .byte = 0x2c}},
+      {.type = MIDI_MSG_TYPE_NON_STD_SYSEX_BYTE, .data.sysex_byte = {.sequence_number = 3, .byte = 0x3d}},
+      {.type = MIDI_MSG_TYPE_NOTE_ON, .channel = 1, .data.note_on = {.note = MIDI_NOTE_C_8, .velocity = 80}},
+  };
+  const uint8_t expect_output[] = {
+      0x80 | MIDI_MSG_TYPE_SYSEX_START,
+      0x0a,
+      0x1b,
+      0x2c,
+      0x3d,
+      0x80 | MIDI_MSG_TYPE_SYSEX_STOP,
+
+      // note
+      0x80 | MIDI_MSG_TYPE_NOTE_ON,
+      MIDI_NOTE_C_8,
+      80,
+  };
+
+  expect_output_given_input(&r,
+                            __func__,
+                            encoder,
+                            input,
+                            sizeof(input) / sizeof(input[0]),
+                            expect_output,
+                            sizeof(expect_output) / sizeof(expect_output[0]));
+
+  return r;
+}
+
 static Result tst_realtime_priority_basic(void * env) {
   Result         r       = PASS;
   MIDI_Encoder * encoder = (MIDI_Encoder *)env;
@@ -525,6 +565,7 @@ int main(void) {
       tst_system_messages,
       tst_sysex_sequence,
       tst_sysex_sequence_with_overflow,
+      tst_sysex_sequence_with_unexpected_end,
       tst_realtime_priority_basic,
       tst_realtime_priority_multi,
   };
